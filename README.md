@@ -16,10 +16,10 @@ avaliações dos produtos.
 
 | Nome | Matrícula |
 |---|---|
-| _(preencher)_ | _(preencher)_ |
-| _(preencher)_ | _(preencher)_ |
-| _(preencher)_ | _(preencher)_ |
-| _(preencher)_ | _(preencher)_ |
+| Gustavo Halal       |
+| Gustavo Alves       |
+| Guilherme Lambrecht |
+| Carlos Zambrano     |
 
 ## Por que dois bancos?
 
