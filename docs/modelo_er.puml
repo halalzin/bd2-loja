@@ -1,0 +1,62 @@
+@startuml modelo_er
+' Renderize em https://www.plantuml.com/plantuml ou com plantuml.jar
+title Loja Aurora - Modelo ER (PostgreSQL)
+
+skinparam linetype ortho
+
+entity "categorias" as categorias {
+  * id : SERIAL <<PK>>
+  --
+  nome : VARCHAR(80) <<UNIQUE>>
+}
+
+entity "clientes" as clientes {
+  * id : SERIAL <<PK>>
+  --
+  nome : VARCHAR(120)
+  email : VARCHAR(160) <<UNIQUE>>
+  cpf : CHAR(11) <<UNIQUE>>
+  cidade : VARCHAR(80)
+  criado_em : TIMESTAMPTZ
+}
+
+entity "produtos" as produtos {
+  * id : SERIAL <<PK>>
+  --
+  * categoria_id : INTEGER <<FK>>
+  nome : VARCHAR(120)
+  descricao : TEXT
+  preco : NUMERIC(10,2)
+  estoque : INTEGER
+  ativo : BOOLEAN
+  criado_em : TIMESTAMPTZ
+}
+
+entity "pedidos" as pedidos {
+  * id : SERIAL <<PK>>
+  --
+  * cliente_id : INTEGER <<FK>>
+  status : VARCHAR(20)
+  criado_em : TIMESTAMPTZ
+}
+
+entity "itens_pedido" as itens_pedido {
+  * pedido_id : INTEGER <<PK, FK>>
+  * produto_id : INTEGER <<PK, FK>>
+  --
+  quantidade : INTEGER
+  preco_unitario : NUMERIC(10,2)
+}
+
+categorias ||--o{ produtos : classifica
+clientes   ||--o{ pedidos  : realiza
+pedidos    ||--|{ itens_pedido : contem
+produtos   ||--o{ itens_pedido : aparece em
+
+note bottom of itens_pedido
+  Tabela associativa N:N entre pedidos e produtos.
+  PK composta impede o mesmo produto duas vezes
+  no mesmo pedido.
+end note
+
+@enduml

@@ -1,0 +1,38 @@
+# Sobe apenas os bancos. A aplicacao roda no host (python app.py).
+#   docker compose up -d
+#   psql  "postgresql://loja:loja123@localhost:5432/bd2_loja" -f sql/01_schema.sql
+#   mongosh "mongodb://localhost:27017" mongo/setup.js
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bd2_postgres
+    environment:
+      POSTGRES_DB: bd2_loja
+      POSTGRES_USER: loja
+      POSTGRES_PASSWORD: loja123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loja -d bd2_loja"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    container_name: bd2_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  mongodata:

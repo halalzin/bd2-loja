@@ -1,0 +1,7 @@
+# Driver PostgreSQL. Se o psycopg2 nao instalar na sua versao do Python,
+# a aplicacao cai automaticamente para pg8000 (puro Python).
+psycopg2-binary>=2.9.9
+pg8000>=1.31.2
+
+# Driver MongoDB
+pymongo>=4.9.0
