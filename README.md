@@ -14,12 +14,10 @@ avaliações dos produtos.
 
 ## Integrantes
 
-| Nome | Matrícula |
-|---|---|
-| Gustavo Halal       |
-| Gustavo Alves       |
-| Guilherme Lambrecht |
-| Carlos Zambrano     |
+- Gustavo Halal
+- Gustavo Alves
+- Guilherme Lambrecht
+- Carlos Zambrano
 
 ## Por que dois bancos?
 
@@ -42,13 +40,15 @@ estoque e integridade na mão. Cada banco faz o que sabe fazer.
 .
 ├── app.py                  # entrada: python app.py
 ├── requirements.txt
-├── docker-compose.yml      # sobe PostgreSQL + MongoDB prontos
+├── docker-compose.yml      # sobe PostgreSQL + MongoDB e já roda os scripts abaixo
 ├── .env.example            # copie para .env para trocar host/porta/senha
 ├── sql/
 │   ├── 01_schema.sql       # 5 tabelas, chaves, CHECKs, índices, view
 │   └── 02_seed.sql         # dados iniciais
 ├── mongo/
 │   └── setup.js            # coleção com $jsonSchema + índices + exemplos
+├── scripts/
+│   └── smoke_test.py       # confere conexões, JOIN, validator, regex, índice e integração
 ├── src/
 │   ├── config.py           # carrega .env / variáveis de ambiente
 │   ├── postgres.py         # conexão e cursor (psycopg2, fallback pg8000)
@@ -63,43 +63,65 @@ estoque e integridade na mão. Cada banco faz o que sabe fazer.
 
 ## Como executar
 
-### 1. Subir os bancos
+Pré-requisitos: Docker Desktop e Python 3.10+. Não é preciso instalar `psql` nem `mongosh`
+na máquina — os dois já vêm dentro dos containers.
+
+### 1. Criar o `.env`
 
 ```bash
-docker compose up -d
+copy .env.example .env        # Windows
+# cp .env.example .env        # Linux/macOS
 ```
 
-(Se preferir instalação local: PostgreSQL em `localhost:5432` e MongoDB em
-`localhost:27017`, com os valores do `.env.example`.)
+> **PostgreSQL já instalado no Windows?** Se existir um serviço `postgres.exe` usando a
+> porta 5432, ele responde no lugar do container e a conexão falha com
+> “autenticação do tipo senha falhou para o usuário loja” (com `psycopg2` aparece como
+> `UnicodeDecodeError`). Troque `PG_PORT=5432` por `PG_PORT=5433` no `.env` — o
+> `docker compose` e a aplicação leem o mesmo valor.
 
-### 2. Criar o banco relacional
+### 2. Subir os bancos (já cria tudo)
 
 ```bash
-psql "postgresql://loja:loja123@localhost:5432/bd2_loja" -f sql/01_schema.sql
-psql "postgresql://loja:loja123@localhost:5432/bd2_loja" -f sql/02_seed.sql
+docker compose up -d --wait
 ```
 
-### 3. Criar a coleção do MongoDB
+Na **primeira** subida os containers executam sozinhos os scripts montados em
+`/docker-entrypoint-initdb.d`:
+
+- PostgreSQL: `sql/01_schema.sql` (tabelas, chaves, índices, view) e `sql/02_seed.sql`
+  (dados iniciais);
+- MongoDB: `mongo/setup.js` — cria a coleção `bd2_loja.avaliacoes` **com o validator
+  `$jsonSchema`**, cria os índices e insere 6 avaliações de exemplo.
+
+Para rodar os scripts de novo sem apagar os volumes (eles começam com `DROP`, então
+recriam tudo):
 
 ```bash
-mongosh "mongodb://localhost:27017" mongo/setup.js
+docker compose exec postgres psql -U loja -d bd2_loja -f /docker-entrypoint-initdb.d/01_schema.sql
+docker compose exec postgres psql -U loja -d bd2_loja -f /docker-entrypoint-initdb.d/02_seed.sql
+docker compose exec mongo mongosh --quiet /docker-entrypoint-initdb.d/setup.js
 ```
 
-O script cria a coleção `bd2_loja.avaliacoes` **com o validator `$jsonSchema`**, cria os
-índices e insere 6 avaliações de exemplo.
+(Rode no PowerShell ou no cmd. No Git Bash, coloque `MSYS_NO_PATHCONV=1` antes de cada
+comando, senão ele transforma `/docker-entrypoint-initdb.d` em um caminho do Windows.)
 
-### 4. Instalar dependências e rodar
+Ou, para zerar tudo e deixar a inicialização automática rodar outra vez:
+`docker compose down -v` e depois `docker compose up -d --wait`.
+
+(Se preferir instalação local em vez de Docker: rode `sql/01_schema.sql`,
+`sql/02_seed.sql` com `psql` e `mongo/setup.js` com `mongosh`, e ajuste o `.env`.)
+
+### 3. Instalar dependências e rodar
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # Linux/macOS
 pip install -r requirements.txt
-copy .env.example .env        # opcional, os padrões já funcionam
 python app.py
 ```
 
-### 5. Conferir se está tudo no ar
+### 4. Conferir se está tudo no ar
 
 ```bash
 python scripts/smoke_test.py
@@ -148,13 +170,15 @@ consultas `JOIN`:
 ## Validação, regex e índice (para a apresentação)
 
 **Documento inválido** (`7 → 2`) tenta inserir um documento com `nota: 9`, título de 4
-caracteres, canal `telefone` e tag `TAG INVALIDA`. O MongoDB devolve:
+caracteres, comentário curto, canal `telefone` e tag `TAG INVALIDA`. O MongoDB recusa o
+`insert` (erro `121 DocumentValidationFailure`) e a aplicação traduz o detalhe devolvido:
 
 ```
-nota: must be less than or equal to 5
-titulo: must be at least 8 characters
-canal: must be one of ["site", "app", "loja-fisica"]
-tags[0]: must match pattern ^[a-z0-9-]{3,24}$
+nota: deve ser <= 5 (recebido: 9)
+titulo: minimo de 8 caracteres (recebido: 'Ruim')
+comentario: minimo de 20 caracteres (recebido: 'curto')
+canal: valores permitidos: site, app, loja-fisica (recebido: 'telefone')
+tags[0]: deve casar com o pattern ^[a-z0-9-]{3,24}$ (recebido: 'TAG INVALIDA')
 ```
 
 **Expressão regular** (`5 → 5` ou `7 → 3`) busca por trecho do título:

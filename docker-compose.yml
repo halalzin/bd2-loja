@@ -1,7 +1,8 @@
-# Sobe apenas os bancos. A aplicacao roda no host (python app.py).
+# Sobe os dois bancos. A aplicacao roda no host (python app.py).
 #   docker compose up -d
-#   psql  "postgresql://loja:loja123@localhost:5432/bd2_loja" -f sql/01_schema.sql
-#   mongosh "mongodb://localhost:27017" mongo/setup.js
+# Na PRIMEIRA subida (volume vazio) os containers executam sozinhos os scripts
+# montados em /docker-entrypoint-initdb.d: sql/01_schema.sql, sql/02_seed.sql
+# e mongo/setup.js. Para recriar do zero: docker compose down -v && docker compose up -d
 services:
   postgres:
     image: postgres:16-alpine
@@ -11,9 +12,10 @@ services:
       POSTGRES_USER: loja
       POSTGRES_PASSWORD: loja123
     ports:
-      - "5432:5432"
+      - "${PG_PORT:-5432}:5432"   # porta do host vem do .env (padrao 5432)
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U loja -d bd2_loja"]
       interval: 5s
@@ -27,6 +29,7 @@ services:
       - "27017:27017"
     volumes:
       - mongodata:/data/db
+      - ./mongo:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
